@@ -1,0 +1,473 @@
+SmartBank-AI/
+│
+├── backend/
+│   ├── config/
+│   ├── users/
+│   ├── banking/
+│   ├── loans/
+│   ├── ai_assistant/
+│   └── manage.py
+│
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── features/
+│   │   ├── services/
+│   │   ├── store/
+│   │   └── routes/
+│
+├── docs/
+│   ├── project-proposal.md
+│   ├── architecture.png
+│   ├── er-diagram.png
+│   └── api-documentation.md
+│
+├── README.md
+└── .gitignore
+
+Project: SmartBank AI
+(Imagine a simplified digital banking portal.)
+1. The Core Product
+Dashboard Overview
+The user dashboard provides access to:
+customer profile
+account summary
+loan applications
+available loan products
+application status
+AI recommendations
+Dashboard Preview Example
+Welcome, Ashik
+Accounts
+
+Account
+Balance
+Savings
+৳250,000
+Current
+৳85,000
+
+Loan Applications
+
+Application
+Product
+Amount
+Status
+LA-1001
+Personal Loan
+৳500,000
+Under Review
+
+
+AI Assistant Integration
+
+“Based on your selected loan purpose and financial information, here are suitable loan products.”
+The AI doesn't make an actual bank credit decision. Instead, it provides:
+explanation
+recommendation
+document checklist
+application guidance
+financial summary
+That is safer and much more realistic for a project.
+2. The Major Features
+I would divide the system into 7 modules.
+Module 1 — Authentication
+Customer Features
+Registration
+Login
+Logout
+JWT authentication
+Profile
+Password management
+Admin Features
+Admin login
+User management
+Loan product management
+Application management
+Note: The course explicitly covers JWT authentication, token encode/decode, registration, password reset and multi-user applications. (Course Outline - Full Stack Web Development)
+Module 2 — Customer Dashboard
+The dashboard becomes the central UI.
+Customer Dashboard View
+Profile
+name
+email
+phone
+occupation
+Accounts
+account number
+account type
+balance
+Loan Applications
+application number
+loan type
+amount
+status
+AI Recommendations
+recommended products
+explanation
+This gives us excellent React component practice.
+
+Module 3 — Banking Products
+Banking products management allows administrators to control offered services.
+Personal Loan
+Product name
+Interest rate
+Maximum amount
+Maximum tenure
+Eligibility
+Required documents
+Education Loan
+The administrator can create, read, update, and delete loan products:
+create
+read
+update
+delete
+This gives us a clean CRUD implementation.
+Module 4 — Loan Application
+This becomes our main business workflow. Customers can select products like Personal Loan and submit their details.
+requested amount
+tenure
+monthly income
+employment type
+loan purpose
+existing obligations
+
+Application Workflow Lifecycle
+
+Submit LoanApplication → PENDING → UNDER_REVIEW → APPROVED / REJECTED
+This is much more interesting than simple CRUD because we have business logic and state transitions.
+Module 5 — AI Assistant 
+This is where the project becomes substantially more impressive. We should have 3 AI capabilities. That's an important scope decision.
+AI Feature 1 — Loan Product Recommendation
+User provides details such as:
+Income: ৳80,000
+Loan amount: ৳500,000
+Purpose: Home renovation
+Tenure: 5 years
+AI receives structured information and explains:
+“Based on the provided information, Product A appears more suitable because…”
+AI Feature 2 — Application Assistant
+Customer asks:
+“What documents do I need for a personal loan?”
+AI responds based on our product data.
+
+AI Feature 3 — Financial/Application Summary
+AI can summarize:
+“Your current loan application requests ৳500,000 over 5 years. Your declared monthly income is ৳80,000…”
+This demonstrates practical AI + business data integration, rather than simply creating a chatbot.
+Module 6 — Admin Dashboard
+Administrators have access to system-wide operational metrics and management tools:
+Users
+Total Customers: 125
+Active Users: 117
+Loan Applications
+Pending:     24
+Under Review: 18
+Approved:    42
+Rejected:    11
+Loan Products
+Full CRUD interface for managing loan products.
+Application management
+Admin can:
+view application
+change status
+add remarks
+review customer information
+This gives us another complete user flow.
+Module 7 — Reporting
+A simple reporting dashboard displays key metrics including total, approved, rejected, and pending applications, as well as loan amount distribution.
+This gives us an opportunity to demonstrate the complete data pipeline:
+Django ORM → aggregation → REST API → React dashboard
+3. Technology Architecture
+Our target architecture should look approximately like this:
+
+User
+  │
+  ▼
+React Frontend (Router, RTK, Tailwind)
+  │
+  ▼ (REST API)
+Django Backend (DRF, JWT, Business Logic, AI Service)
+  ├──► PostgreSQL
+  └──► Gemini API
+Note: This architecture directly maps to the skills in the course: PostgreSQL + Django ORM + REST APIs, React, React Query/Redux Toolkit and AI APIs.
+
+4. Proposed Technology Stack
+
+Layer
+Technology
+Frontend
+React
+Build Tool
+Vite
+UI
+Tailwind CSS
+State Management
+Redux Toolkit
+Server State
+RTK Query
+Routing
+React Router
+Backend
+Python
+Framework
+Django
+API
+Django REST Framework
+Authentication
+JWT
+Database
+PostgreSQL
+AI
+Gemini API
+API Testing
+Postman
+Version Control
+Git + GitHub
+Deployment
+Free Cloud platform
+Documentation
+README + diagrams
+
+This is deliberately aligned with the course rather than adding unnecessary technologies.
+5. Database Design
+A possible initial ER structure:
+
+User
+ ├── CustomerProfile
+ ├── Account
+ └── LoanApplication
+           │
+           ▼
+      LoanProduct
+           │
+           ▼
+    AI Recommendation
+More specifically:
+User
+Attributes: id, username, email, password, role, created_at
+CustomerProfile
+Attributes: id, user_id, full_name, phone, occupation, monthly_income, address
+Account
+Attributes: id, customer_id, account_number, account_type, balance, status
+LoanProduct
+Attributes: id, name, description, interest_rate, max_amount, max_tenure, eligibility, required_documents, status
+LoanApplication
+Attributes: id, customer_id, loan_product_id, requested_amount, tenure, purpose, monthly_income, employment_type, status, remarks, created_at, updated_at
+
+AIRecommendation
+Attributes: id, customer_id, loan_application_id, prompt, response, recommendation, created_at
+This database alone gives us several relationship types and meaningful business queries.
+
+6. The Most Important Scope Rule
+Build a polished banking application prototype with realistic workflows and synthetic data.
+That is what makes the project achievable.
+Project Documentation Set
+SmartBank-AI/
+│
+├── backend/
+│   ├── config/
+│   ├── users/
+│   ├── banking/
+│   ├── loans/
+│   ├── ai_assistant/
+│   └── manage.py
+│
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── features/
+│   │   ├── services/
+│   │   ├── store/
+│   │   └── routes/
+│
+├── docs/
+│   ├── project-proposal.md
+│   ├── architecture.png
+│   ├── er-diagram.png
+│   └── api-documentation.md
+│
+├── README.md
+└── .gitignore
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+20-Day Execution Plan
+I'd structure the project like this:
+Days 1–2 — Ideation & Architecture
+Day 1
+finalize project idea
+define problem
+identify users
+define objectives
+define MVP
+Day 2
+system architecture
+technology stack
+feature prioritization
+GitHub repository
+project specification
+This directly satisfies the capstone's planning phase. Capstone Project
+
+Days 3–4 — Database & Django Foundation
+Day 3
+ER diagram
+database schema
+Django project
+PostgreSQL
+apps
+environment configuration
+Day 4
+models
+relationships
+migrations
+Django admin
+seed/demo data
+
+Days 5–7 — Backend/API
+Day 5
+serializers
+API structure
+CRUD APIs
+Day 6
+authentication
+JWT
+permissions
+user roles
+Day 7
+loan business logic
+application status workflow
+filtering
+searching
+pagination
+The course specifically includes APIView, serializers, ModelViewSet, filtering, searching, ordering, pagination and throttling. 
+
+Days 8–9 — API Testing
+Day 8
+Postman:
+registration
+login
+products
+applications
+profile
+admin APIs
+Day 9
+error handling
+validation
+permissions
+API documentation
+backend cleanup
+
+Days 10–13 — React
+Day 10
+Vite
+project structure
+components
+routing
+Tailwind
+Day 11
+login/register
+JWT handling
+dashboard
+Day 12
+loan products
+loan application
+forms
+validation
+Day 13
+admin dashboard
+application management
+responsive UI
+
+Days 14–15 — Redux Toolkit / RTK Query
+Day 14
+Redux store
+slices
+authentication state
+user state
+Day 15
+RTK Query
+API endpoints
+loading state
+error state
+cache management
+This is particularly valuable because your own learning objective includes RTK, API and middleware.
+
+Days 16–17 — AI
+Day 16
+AI service architecture
+Gemini API
+prompt design
+recommendation endpoint
+Day 17
+AI assistant
+application summary
+error handling
+prompt refinement
+AI testing
+The capstone explicitly requires identifying where AI adds value, integrating Claude or another AI API, refining prompts, handling errors and testing AI output. Capstone Project
+
+Day 18 — Integration & Testing
+Full end-to-end testing:
+Register
+   ↓
+Login
+   ↓
+Dashboard
+   ↓
+View Loan Product
+   ↓
+Apply
+   ↓
+AI Recommendation
+   ↓
+Application Status
+   ↓
+Admin Review
+
+Day 19 — Deployment & Documentation
+production configuration
+deployment
+database
+environment variables
+README
+architecture diagram
+API documentation
+screenshots
+The capstone requires polishing, testing, deployment and verification on a live server. Capstone Project
+
+Day 20 — Presentation & Defense
+This is extremely important.
+We don't simply finish the application.
+We will prepare to defend it.
+5-minute presentation
+0:00–0:30
+Problem
+0:30–1:00
+Solution
+1:00–1:45
+Architecture
+1:45–2:45
+Live demo
+2:45–3:30
+API/backend
+3:30–4:15
+React/Redux
+4:15–4:45
+AI
+4:45–5:00
+Conclusion
