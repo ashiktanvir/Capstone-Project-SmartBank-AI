@@ -79,19 +79,39 @@ from loans.models import LoanProduct
 CANDIDATE_MODELS = [
     'gemini-3.8-flash',
     'gemini-flash-latest',
-    'gemini-3.1-pro-preview',
+    'gemini-flash-lite-latest',
 ]
 
 
-def _fallback_recommendation() -> str:
+def _personalized_fallback(goal: str, desired_amount: float, tenure_months: int, income, products) -> str:
+    product = products.filter(max_amount__gte=desired_amount, max_tenure_months__gte=tenure_months).first() or products.first()
+    name = product.name if product else "Personal Loan"
+    apr = float(product.interest_rate) if product else 9.5
+
+    r = (apr / 100.0) / 12.0
+    n = max(int(tenure_months), 1)
+    amount = float(desired_amount)
+    emi = (amount * r * ((1 + r) ** n)) / (((1 + r) ** n) - 1) if r > 0 else amount / n
+
+    affordability = ""
+    try:
+        inc_val = float(income)
+        if inc_val > 0:
+            ratio = (emi / inc_val) * 100
+            status = "Comfortable (under 40% DTI)" if ratio <= 40 else "Tight — consider extending tenure"
+            affordability = f" ({ratio:.1f}% of your ৳{inc_val:,.0f} monthly income — {status})"
+    except (TypeError, ValueError):
+        pass
+
     return (
-        "AI Advisory (Fallback): Based on your profile, we recommend exploring our "
-        "Personal Loan (9.5% APR) for flexible tenures up to 60 months. Required documents: "
-        "National ID (NID), last 6 months bank statement, and salary certificate."
+        f"1) Best Matching Product: {name} at {apr:.2f}% APR for your goal ({goal}).\n"
+        f"2) Estimated Monthly EMI: ৳{emi:,.2f}/month over {n} months for ৳{amount:,.0f}{affordability}.\n"
+        f"3) Required Documents: National ID (NID), last 6 months bank statement, salary certificate / income proof, and TIN certificate.\n"
+        f"4) Readiness Tip: Keep total monthly debt obligations below 35–40% of net monthly income for fastest approval."
     )
 
 
-def _call_gemini_rest(api_key: str, model_name: str, prompt_text: str, timeout_sec: float = 8.0) -> str:
+def _call_gemini_rest(api_key: str, model_name: str, prompt_text: str, timeout_sec: float = 12.0) -> str:
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
         f"{model_name}:generateContent?key={api_key}"
@@ -123,12 +143,12 @@ def _call_gemini_rest(api_key: str, model_name: str, prompt_text: str, timeout_s
     return ""
 
 
-def generate_ai_response(prompt_text: str) -> str:
+def generate_ai_response(prompt_text: str, fallback_text: str) -> str:
     api_key = config('GEMINI_API_KEY', default='').strip()
     if not api_key or api_key == 'your_gemini_api_key_here':
-        return _fallback_recommendation()
+        return fallback_text
 
-    deadline = time.monotonic() + 16.0  # Stay well below Gunicorn's 30s worker timeout
+    deadline = time.monotonic() + 24.0
 
     for model_name in CANDIDATE_MODELS:
         remaining = deadline - time.monotonic()
@@ -139,7 +159,7 @@ def generate_ai_response(prompt_text: str) -> str:
                 api_key,
                 model_name,
                 prompt_text,
-                timeout_sec=min(8.0, remaining),
+                timeout_sec=min(12.0, remaining),
             )
             if result:
                 return result
@@ -149,7 +169,7 @@ def generate_ai_response(prompt_text: str) -> str:
         except Exception as exc:
             print(f"Gemini API error ({model_name}): {exc}")
 
-    return _fallback_recommendation()
+    return fallback_text
 
 
 def get_loan_recommendation(user, goal: str, desired_amount: float, tenure_months: int) -> tuple[str, str]:
@@ -173,4 +193,5 @@ def get_loan_recommendation(user, goal: str, desired_amount: float, tenure_month
         f"Provide: 1) Best matching loan product(s), 2) Estimated monthly EMI & affordability check, "
         f"3) Required document checklist, and 4) A brief financial readiness tip. Keep it concise and structured."
     )
-    return prompt, generate_ai_response(prompt)
+    fallback_text = _personalized_fallback(goal, desired_amount, tenure_months, income, products)
+    return prompt, generate_ai_response(prompt, fallback_text)
