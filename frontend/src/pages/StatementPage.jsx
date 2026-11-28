@@ -120,6 +120,13 @@ export default function StatementPage() {
         .filter((t) => t.transaction_type === 'WITHDRAWAL' || t.transaction_type === 'DEBIT' || t.transaction_type === 'TRANSFER_OUT')
         .reduce((acc, t) => acc + Number(t.amount || 0), 0);
 
+    // Transferable balance after minimum holding requirement (৳500 Savings / ৳1,000 Current)
+    const minHold = activeAccount?.account_type === 'CURRENT' ? 1000 : 500;
+    const transferableBalance =
+        statement?.account?.current_balance !== undefined
+            ? Number(statement.account.current_balance)
+            : Math.max(0, Number(activeAccount?.balance || 0) - minHold);
+
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 py-12 px-4 sm:px-6 lg:px-8 bg-grid-pattern">
             <div className="max-w-6xl mx-auto space-y-8">
@@ -128,7 +135,6 @@ export default function StatementPage() {
                     <div className="space-y-1">
                         <Link
                             to="/dashboard"
-                            // className="text-sm font-semibold text-slate-600 hover:text-slate-900"
                             className="text-sm font-semibold text-emerald-600 hover:underline"
                         >
                             ← Back to Dashboard
@@ -276,7 +282,7 @@ export default function StatementPage() {
                                 <FileText className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                             </div>
                             <p className="font-display text-2xl font-bold text-slate-900 dark:text-white">
-                                ৳{Number(activeAccount?.balance || 0).toLocaleString()}
+                                ৳{transferableBalance.toLocaleString()}
                             </p>
                         </div>
                     </div>
@@ -296,7 +302,7 @@ export default function StatementPage() {
                     {!hasSearched ? (
                         <div className="p-10 text-center text-slate-500 dark:text-slate-400 space-y-2">
                             <Calendar className="w-8 h-8 mx-auto text-slate-400 dark:text-slate-600 mb-2" />
-                            <p className="text-sm">Select a date range above and click "Fetch" to generate your ledger.</p>
+                            <p className="text-sm">Select a date range above and click "Find" to generate your ledger.</p>
                         </div>
                     ) : transactions.length === 0 ? (
                         <div className="p-10 text-center text-slate-500 dark:text-slate-400 space-y-2">
