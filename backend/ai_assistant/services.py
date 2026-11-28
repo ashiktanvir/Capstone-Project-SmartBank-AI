@@ -67,7 +67,8 @@
 #     )
 #     return prompt, generate_ai_response(prompt)
 
-#============ Applicable for the LOW Memory==================
+#============ Applicable for the LOW Memory & LOW Usage==================
+
 import json
 import time
 import urllib.error
@@ -77,6 +78,7 @@ from loans.models import LoanProduct
 
 CANDIDATE_MODELS = [
     'gemini-3.8-flash',
+    'gemini-flash-latest',
     'gemini-3.1-pro-preview',
 ]
 
@@ -89,7 +91,7 @@ def _fallback_recommendation() -> str:
     )
 
 
-def _call_gemini_rest(api_key: str, model_name: str, prompt_text: str) -> str:
+def _call_gemini_rest(api_key: str, model_name: str, prompt_text: str, timeout_sec: float = 8.0) -> str:
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
         f"{model_name}:generateContent?key={api_key}"
@@ -111,7 +113,7 @@ def _call_gemini_rest(api_key: str, model_name: str, prompt_text: str) -> str:
         method="POST",
     )
 
-    with urllib.request.urlopen(req, timeout=25) as resp:
+    with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
         data = json.loads(resp.read().decode("utf-8"))
         candidates = data.get("candidates") or []
         if candidates:
@@ -126,22 +128,26 @@ def generate_ai_response(prompt_text: str) -> str:
     if not api_key or api_key == 'your_gemini_api_key_here':
         return _fallback_recommendation()
 
+    deadline = time.monotonic() + 16.0  # Stay well below Gunicorn's 30s worker timeout
+
     for model_name in CANDIDATE_MODELS:
-        for attempt in range(2):
-            try:
-                result = _call_gemini_rest(api_key, model_name, prompt_text)
-                if result:
-                    return result
-            except urllib.error.HTTPError as exc:
-                err_body = exc.read().decode("utf-8", errors="ignore")
-                print(f"Gemini API HTTP {exc.code} ({model_name}, attempt {attempt + 1}): {err_body}")
-                if exc.code == 503 and attempt == 0:
-                    time.sleep(1.5)
-                    continue
-                break
-            except Exception as exc:
-                print(f"Gemini API error ({model_name}, attempt {attempt + 1}): {exc}")
-                break
+        remaining = deadline - time.monotonic()
+        if remaining <= 2.0:
+            break
+        try:
+            result = _call_gemini_rest(
+                api_key,
+                model_name,
+                prompt_text,
+                timeout_sec=min(8.0, remaining),
+            )
+            if result:
+                return result
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="ignore")
+            print(f"Gemini API HTTP {exc.code} ({model_name}): {err_body}")
+        except Exception as exc:
+            print(f"Gemini API error ({model_name}): {exc}")
 
     return _fallback_recommendation()
 
