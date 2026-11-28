@@ -40,6 +40,9 @@ class AccountViewSet(viewsets.ReadOnlyModelViewSet):
         total_credits = sum((t.amount for t in credit_qs), Decimal('0.00'))
         total_debits = sum((t.amount for t in debit_qs), Decimal('0.00'))
 
+        min_required = account.get_min_balance()
+        available_balance = max(Decimal('0.00'), account.balance - min_required)
+
         full_name = getattr(getattr(request.user, 'profile', None), 'full_name', '') or request.user.username
 
         return Response({
@@ -47,7 +50,9 @@ class AccountViewSet(viewsets.ReadOnlyModelViewSet):
                 'id': account.id,
                 'account_number': account.account_number,
                 'account_type': account.get_account_type_display(),
-                'current_balance': account.balance,
+                'current_balance': available_balance,
+                'ledger_balance': account.balance,
+                'minimum_balance': min_required,
                 'status': account.status,
                 'holder_name': full_name,
                 'email': request.user.email,

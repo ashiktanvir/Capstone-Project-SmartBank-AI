@@ -1,172 +1,221 @@
-import random
-import re
 from decimal import Decimal
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
-from rest_framework import serializers
-from .models import User, CustomerProfile
-from banking.models import Account, Transaction
+from django.utils import timezone
+from rest_framework import viewsets, permissions, status
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from .models import Account, Transaction
+from .serializers import AccountSerializer, TransactionSerializer, FundTransferSerializer
 
 
-class CustomerProfileSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = CustomerProfile
-        fields = ['full_name', 'phone', 'occupation', 'monthly_income', 'address']
+class AccountViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = AccountSerializer
+    permission_classes = [permissions.IsAuthenticated]
 
+    def get_queryset(self):
+        return Account.objects.filter(customer=self.request.user).order_by('id')
 
-class UserSerializer(serializers.ModelSerializer):
-    profile = CustomerProfileSerializer(required=False)
-    full_name = serializers.CharField(source='profile.full_name', read_only=True)
+    @action(detail=True, methods=['get'])
+    def statement(self, request, pk=None):
+        account = self.get_object()
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
 
-    class Meta:
-        model = User
-        fields = ['id', 'username', 'email', 'role', 'is_staff', 'phone', 'full_name', 'profile']
-
-
-class RegisterSerializer(serializers.ModelSerializer):
-    MIN_DEPOSITS = {
-        'SAVINGS': Decimal('500.00'),
-        'CURRENT': Decimal('1000.00'),
-    }
-
-    password = serializers.CharField(write_only=True, min_length=8)
-    full_name = serializers.CharField(write_only=True, required=True, min_length=2)
-    phone = serializers.CharField(write_only=True, required=True)
-    monthly_income = serializers.DecimalField(
-        write_only=True, max_digits=12, decimal_places=2, required=True, min_value=0
-    )
-    account_type = serializers.ChoiceField(
-        write_only=True,
-        choices=[('SAVINGS', 'Savings Account'), ('CURRENT', 'Current Account')],
-        default='SAVINGS',
-    )
-    initial_deposit = serializers.DecimalField(
-        write_only=True, max_digits=12, decimal_places=2, required=True
-    )
-
-    class Meta:
-        model = User
-        fields = [
-            'username',
-            'email',
-            'password',
-            'full_name',
-            'phone',
-            'monthly_income',
-            'account_type',
-            'initial_deposit',
-        ]
-
-    def validate_username(self, value):
-        username = value.strip()
-        if not re.match(r'^[a-zA-Z0-9_]{3,30}$', username):
-            raise serializers.ValidationError(
-                "Username must be 3–30 characters and contain only letters, numbers, or underscores."
+        if not start_date or not end_date:
+            return Response(
+                {'error': 'Both start_date and end_date query parameters are required.'},
+                status=status.HTTP_400_BAD_REQUEST,
             )
-        if User.objects.filter(username__iexact=username).exists():
-            raise serializers.ValidationError("This username is already taken.")
-        return username
 
-    def validate_email(self, value):
-        email = value.strip().lower()
-        if User.objects.filter(email__iexact=email).exists():
-            raise serializers.ValidationError("An account with this email already exists.")
-        return email
+        qs = account.transactions.filter(
+            created_at__date__gte=start_date,
+            created_at__date__lte=end_date,
+        ).order_by('created_at', 'id')
 
-    def validate_phone(self, value):
-        phone = value.strip()
-        if not re.match(r'^(?:\+8801|01)[3-9]\d{8}$', phone):
-            raise serializers.ValidationError(
-                "Enter a valid Bangladeshi phone number (e.g., 01712345678 or +8801712345678)."
+        credit_qs = [t for t in qs if t.transaction_type == 'CREDIT']
+        debit_qs = [t for t in qs if t.transaction_type == 'DEBIT']
+
+        total_credits = sum((t.amount for t in credit_qs), Decimal('0.00'))
+        total_debits = sum((t.amount for t in debit_qs), Decimal('0.00'))
+
+        min_required = account.get_min_balance()
+        available_balance = max(Decimal('0.00'), account.balance - min_required)
+
+        full_name = getattr(getattr(request.user, 'profile', None), 'full_name', '') or request.user.username
+
+        return Response({
+            'account': {
+                'id': account.id,
+                'account_number': account.account_number,
+                'account_type': account.get_account_type_display(),
+                'current_balance': available_balance,
+                'ledger_balance': account.balance,
+                'minimum_balance': min_required,
+                'status': account.status,
+                'holder_name': full_name,
+                'email': request.user.email,
+            },
+            'summary': {
+                'total_credits': total_credits,
+                'total_debits': total_debits,
+                'credit_count': len(credit_qs),
+                'debit_count': len(debit_qs),
+                'transaction_count': qs.count(),
+            },
+            'transactions': TransactionSerializer(qs, many=True).data,
+        })
+
+    def _send_transfer_emails(self, sender, recipient, sender_name, recipient_name, amount, debit_txn, credit_txn, note):
+        timestamp = timezone.localtime(debit_txn.created_at).strftime('%d %b %Y, %I:%M %p')
+        note_line = f"Note             : {note}\n" if note else ""
+
+        # 1. Debit Alert Email to Sender
+        if sender.customer.email:
+            send_mail(
+                subject=f"SmartBank AI Debit Alert — ৳{amount:,.2f} Transferred ({debit_txn.reference_number})",
+                message=(
+                    f"Dear {sender_name},\n\n"
+                    f"Your account has been debited for an outgoing fund transfer.\n\n"
+                    f"--- Transaction Receipt ---\n"
+                    f"Reference No.    : {debit_txn.reference_number}\n"
+                    f"Date & Time      : {timestamp}\n"
+                    f"From Account     : {sender.account_number} ({sender.get_account_type_display()})\n"
+                    f"To Account       : {recipient.account_number} ({recipient_name})\n"
+                    f"Amount Debited   : ৳{amount:,.2f}\n"
+                    f"{note_line}"
+                    f"Available Balance: ৳{sender.balance:,.2f}\n"
+                    f"---------------------------\n\n"
+                    f"If you did not authorize this transaction, please contact SmartBank AI Support immediately.\n\n"
+                    f"Regards,\nSmartBank AI Digital Banking"
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[sender.customer.email],
+                fail_silently=True,
             )
-        if CustomerProfile.objects.filter(phone=phone).exists() or User.objects.filter(phone=phone).exists():
-            raise serializers.ValidationError("This phone number is already registered.")
-        return phone
 
-    def validate(self, attrs):
-        account_type = attrs.get('account_type', 'SAVINGS')
-        initial_deposit = attrs.get('initial_deposit', Decimal('0.00'))
-        required_min = self.MIN_DEPOSITS[account_type]
+        # 2. Credit Alert Email to Recipient
+        if recipient.customer.email:
+            send_mail(
+                subject=f"SmartBank AI Credit Alert — ৳{amount:,.2f} Received ({credit_txn.reference_number})",
+                message=(
+                    f"Dear {recipient_name},\n\n"
+                    f"Your account has been credited with an incoming fund transfer.\n\n"
+                    f"--- Transaction Receipt ---\n"
+                    f"Reference No.    : {credit_txn.reference_number}\n"
+                    f"Date & Time      : {timestamp}\n"
+                    f"Credited Account : {recipient.account_number} ({recipient.get_account_type_display()})\n"
+                    f"Sender           : {sender_name} ({sender.account_number})\n"
+                    f"Amount Credited  : ৳{amount:,.2f}\n"
+                    f"{note_line}"
+                    f"Available Balance: ৳{recipient.balance:,.2f}\n"
+                    f"---------------------------\n\n"
+                    f"Regards,\nSmartBank AI Digital Banking"
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[recipient.customer.email],
+                fail_silently=True,
+            )
 
-        if initial_deposit < required_min:
-            label = "Savings Account" if account_type == 'SAVINGS' else "Current Account"
-            raise serializers.ValidationError({
-                'initial_deposit': f"Minimum opening balance for a {label} is ৳{required_min:,.2f}."
-            })
-        return attrs
-
-    def _generate_account_number(self):
-        while True:
-            acc_num = f"SB-{random.randint(10000000, 99999999)}"
-            if not Account.objects.filter(account_number=acc_num).exists():
-                return acc_num
-
-    def _send_welcome_email(self, user, profile, account):
-        account_label = "Savings Account" if account.account_type == 'SAVINGS' else "Current Account"
-        subject = f"Welcome to SmartBank AI — Your {account_label} is Active!"
-        message = (
-            f"Dear {profile.full_name},\n\n"
-            f"Welcome to SmartBank AI! Your digital bank account has been successfully opened.\n\n"
-            f"--- Customer & Account Summary ---\n"
-            f"Full Name       : {profile.full_name}\n"
-            f"Username        : {user.username}\n"
-            f"Email           : {user.email}\n"
-            f"Phone           : {profile.phone}\n"
-            f"Monthly Income  : ৳{profile.monthly_income:,.2f}\n"
-            f"Account Type    : {account_label}\n"
-            f"Account Number  : {account.account_number}\n"
-            f"Opening Balance : ৳{account.balance:,.2f}\n"
-            f"----------------------------------\n\n"
-            f"You can now log in to your dashboard to manage your account, apply for loans, "
-            f"or consult our Gemini AI Loan Advisor.\n\n"
-            f"Warm regards,\n"
-            f"SmartBank AI Digital Onboarding Team"
-        )
-        send_mail(
-            subject=subject,
-            message=message,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[user.email],
-            fail_silently=True,
-        )
-
+    @action(detail=True, methods=['post'])
     @transaction.atomic
-    def create(self, validated_data):
-        full_name = validated_data.pop('full_name').strip()
-        phone = validated_data.pop('phone').strip()
-        monthly_income = validated_data.pop('monthly_income')
-        account_type = validated_data.pop('account_type')
-        initial_deposit = validated_data.pop('initial_deposit')
+    def transfer(self, request, pk=None):
+        sender_ref = self.get_object()
+        serializer = FundTransferSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
 
-        user = User.objects.create_user(
-            username=validated_data['username'],
-            email=validated_data['email'],
-            password=validated_data['password'],
-            phone=phone,
-        )
-        profile = CustomerProfile.objects.create(
-            user=user,
-            full_name=full_name,
-            phone=phone,
-            occupation='',
-            monthly_income=monthly_income,
-        )
-        account = Account.objects.create(
-            customer=user,
-            account_number=self._generate_account_number(),
-            account_type=account_type,
-            balance=initial_deposit,
-        )
+        recipient_acc_num = serializer.validated_data['recipient_account_number']
+        amount = serializer.validated_data['amount']
+        note = serializer.validated_data.get('note', '').strip()
 
-        if account.balance > 0:
-            Transaction.objects.create(
-                account=account,
-                transaction_type=Transaction.TransactionType.CREDIT,
-                amount=account.balance,
-                balance_after=account.balance,
-                description=f"Initial Opening Deposit ({account.get_account_type_display()})",
+        if sender_ref.account_number == recipient_acc_num:
+            return Response(
+                {'error': 'You cannot transfer funds to the same account.'},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
-        self._send_welcome_email(user, profile, account)
-        return user
+        sender = Account.objects.select_for_update().get(pk=sender_ref.pk)
+        if sender.status != Account.Status.ACTIVE:
+            return Response(
+                {'error': 'Your account is not active for outgoing transfers.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        recipient = Account.objects.select_for_update().filter(account_number=recipient_acc_num).first()
+        if not recipient:
+            return Response(
+                {'error': f'Recipient account "{recipient_acc_num}" was not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if recipient.status != Account.Status.ACTIVE:
+            return Response(
+                {'error': 'Recipient account is not active and cannot receive funds.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        min_required = FundTransferSerializer.MIN_BALANCES.get(sender.account_type, Decimal('500.00'))
+        remaining_balance = sender.balance - amount
+
+        if remaining_balance < min_required:
+            max_transferable = max(Decimal('0.00'), sender.balance - min_required)
+            return Response(
+                {
+                    'error': (
+                        f'Insufficient transferable balance. A minimum balance of ৳{min_required:,.2f} '
+                        f'must remain in your {sender.get_account_type_display()}. '
+                        f'Maximum transferable amount: ৳{max_transferable:,.2f}.'
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        sender.balance = remaining_balance
+        sender.save()
+
+        recipient.balance += amount
+        recipient.save()
+
+        recipient_name = (
+            getattr(getattr(recipient.customer, 'profile', None), 'full_name', '')
+            or recipient.customer.username
+        )
+        sender_name = (
+            getattr(getattr(sender.customer, 'profile', None), 'full_name', '')
+            or sender.customer.username
+        )
+        note_suffix = f" ({note})" if note else ""
+
+        debit_txn = Transaction.objects.create(
+            account=sender,
+            transaction_type=Transaction.TransactionType.DEBIT,
+            amount=amount,
+            balance_after=sender.balance,
+            description=f"Fund Transfer to {recipient_name} [{recipient.account_number}]{note_suffix}",
+        )
+
+        credit_txn = Transaction.objects.create(
+            account=recipient,
+            transaction_type=Transaction.TransactionType.CREDIT,
+            amount=amount,
+            balance_after=recipient.balance,
+            description=f"Fund Transfer from {sender_name} [{sender.account_number}]{note_suffix}",
+        )
+
+        self._send_transfer_emails(
+            sender=sender,
+            recipient=recipient,
+            sender_name=sender_name,
+            recipient_name=recipient_name,
+            amount=amount,
+            debit_txn=debit_txn,
+            credit_txn=credit_txn,
+            note=note,
+        )
+
+        return Response({
+            'message': f'Successfully transferred ৳{amount:,.2f} to {recipient_name} ({recipient.account_number}).',
+            'reference_number': debit_txn.reference_number,
+            'new_balance': sender.balance,
+            'recipient_name': recipient_name,
+        }, status=status.HTTP_200_OK)
