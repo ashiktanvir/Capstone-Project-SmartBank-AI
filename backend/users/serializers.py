@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from .models import User, CustomerProfile
 from banking.models import Account
 
@@ -111,8 +112,8 @@ class RegisterSerializer(serializers.ModelSerializer):
             f"Account Number  : {account.account_number}\n"
             f"Opening Balance : ৳{account.balance:,.2f}\n"
             f"----------------------------------\n\n"
-            f"You can now log in to your dashboard to manage your account, apply for loans, "
-            f"or consult our Gemini AI Loan Advisor.\n\n"
+            f"You can now log in to your dashboard using your email address to manage your account, "
+            f"apply for loans, or consult our Gemini AI Loan Advisor.\n\n"
             f"Warm regards,\n"
             f"SmartBank AI Digital Onboarding Team"
         )
@@ -153,3 +154,24 @@ class RegisterSerializer(serializers.ModelSerializer):
 
         self._send_welcome_email(user, profile, account)
         return user
+
+
+class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
+    username_field = 'email'
+
+    def validate(self, attrs):
+        email = attrs.get('email', '').strip().lower()
+        password = attrs.get('password', '')
+
+        user = User.objects.filter(email__iexact=email).first()
+        if not user or not user.check_password(password):
+            raise serializers.ValidationError({'detail': 'Invalid email address or password.'})
+
+        if not user.is_active:
+            raise serializers.ValidationError({'detail': 'This account is inactive.'})
+
+        refresh = self.get_token(user)
+        return {
+            'refresh': str(refresh),
+            'access': str(refresh.access_token),
+        }
