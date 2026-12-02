@@ -140,20 +140,18 @@ STORAGES = {
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# 8. Email Configuration (Brevo HTTP API in production, Gmail SMTP locally)
-BREVO_API_KEY = config('BREVO_API_KEY', default='')
-EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
-EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+# 8. Email Configuration
+GMAIL_APPS_SCRIPT_URL = config('GMAIL_APPS_SCRIPT_URL', default='').strip()
+GMAIL_WEBHOOK_SECRET = config('GMAIL_WEBHOOK_SECRET', default='').strip()
+EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='').strip()
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='').strip()
 DEFAULT_FROM_EMAIL = config(
     'DEFAULT_FROM_EMAIL',
-    default=f"SmartBank AI <{EMAIL_HOST_USER or 'noreply@smartbank.local'}>"
+    default=f"SmartBank AI <{EMAIL_HOST_USER or 'ashik.cse09@gmail.com'}>"
 )
 
-if BREVO_API_KEY:
-    EMAIL_BACKEND = 'anymail.backends.brevo.EmailBackend'
-    ANYMAIL = {
-        'BREVO_API_KEY': BREVO_API_KEY,
-    }
+if GMAIL_APPS_SCRIPT_URL:
+    EMAIL_BACKEND = 'config.email_backends.GmailAppsScriptBackend'
 elif EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
     EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
     EMAIL_HOST = 'smtp.gmail.com'
