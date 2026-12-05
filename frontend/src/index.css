@@ -95,23 +95,24 @@
 /* Ambient Background Grid Pattern */
 .bg-grid-pattern {
   background-size: 40px 40px;
-  background-image: 
+  background-image:
     linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
 }
 
 .dark .bg-grid-pattern {
   background-size: 40px 40px;
-  background-image: 
+  background-image:
     linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
 }
 
-/* Metallic Virtual Debit Card (Always sleek dark metallic premium finish) */
+/* Metallic Virtual Debit Card (Adaptive for Light & Dark Modes) */
 .virtual-card {
-  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #064e3b 100%);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+  background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 55%, #d1fae5 100%);
+  color: #0f172a;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: 0 12px 28px -10px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   position: relative;
   overflow: hidden;
 }
@@ -123,8 +124,19 @@
   right: -50%;
   bottom: -50%;
   left: -50%;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.2) 0%, transparent 60%);
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, transparent 65%);
   pointer-events: none;
+}
+
+.dark .virtual-card {
+  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #064e3b 100%);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+}
+
+.dark .virtual-card::before {
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.2) 0%, transparent 60%);
 }
 
 /* Custom Scrollbar */

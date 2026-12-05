@@ -210,7 +210,7 @@ export default function DashboardPage() {
                             </div>
                         )}
 
-                        <div className="virtual-card bg-gradient-to-br from-white via-slate-50 to-emerald-50/80 dark:from-slate-900 dark:via-[#0b252c] dark:to-emerald-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-none p-6 sm:p-7 rounded-3xl relative transition-transform duration-300 hover:scale-[1.01]">
+                        <div className="virtual-card bg-gradient-to-br from-white via-slate-50 to-emerald-50/90 dark:from-slate-900 dark:via-[#0b252c] dark:to-emerald-950/90 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10 shadow-md dark:shadow-none p-6 sm:p-7 rounded-3xl relative transition-transform duration-300 hover:scale-[1.01]">
                             <div className="flex justify-between items-start mb-6">
                                 <div>
                                     <span className="text-[10px] font-bold tracking-widest text-emerald-700 dark:text-emerald-400 uppercase">
@@ -222,7 +222,7 @@ export default function DashboardPage() {
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <div className="w-8 h-6 rounded bg-gradient-to-tr from-amber-400 to-yellow-200 opacity-90 shadow-sm" />
-                                    <CreditCard className="w-6 h-6 text-slate-500 dark:text-slate-300" />
+                                    <CreditCard className="w-6 h-6 text-slate-600 dark:text-slate-300" />
                                 </div>
                             </div>
 
