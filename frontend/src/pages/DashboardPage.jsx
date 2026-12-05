@@ -210,55 +210,55 @@ export default function DashboardPage() {
                             </div>
                         )}
 
-                        <div className="virtual-card p-6 sm:p-7 rounded-3xl relative transition-transform duration-300 hover:scale-[1.01]">
+                        <div className="virtual-card bg-gradient-to-br from-white via-slate-50 to-emerald-50/80 dark:from-slate-900 dark:via-[#0b252c] dark:to-emerald-950/90 border border-slate-200 dark:border-white/10 shadow-md dark:shadow-none p-6 sm:p-7 rounded-3xl relative transition-transform duration-300 hover:scale-[1.01]">
                             <div className="flex justify-between items-start mb-6">
                                 <div>
-                                    <span className="text-[10px] font-bold tracking-widest text-emerald-400 uppercase">
+                                    <span className="text-[10px] font-bold tracking-widest text-emerald-700 dark:text-emerald-400 uppercase">
                                         SmartBank AI • Platinum
                                     </span>
-                                    <p className="text-xs text-slate-400 mt-0.5">
+                                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                                         {activeAccount?.account_type_display || activeAccount?.account_type || 'Digital Deposit'}
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <div className="w-8 h-6 rounded bg-gradient-to-tr from-amber-400 to-yellow-200 opacity-90 shadow-sm" />
-                                    <CreditCard className="w-6 h-6 text-slate-300" />
+                                    <CreditCard className="w-6 h-6 text-slate-500 dark:text-slate-300" />
                                 </div>
                             </div>
 
                             {/* Balance Display */}
                             <div className="my-4">
-                                <span className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">
+                                <span className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-medium">
                                     Available Balance
                                 </span>
-                                <div className="font-display text-3xl sm:text-4xl font-black text-white flex items-baseline gap-1 mt-0.5">
-                                    <span className="text-emerald-400">৳</span>
+                                <div className="font-display text-3xl sm:text-4xl font-black text-slate-900 dark:text-white flex items-baseline gap-1 mt-0.5">
+                                    <span className="text-emerald-600 dark:text-emerald-400">৳</span>
                                     <span>{Number(activeAccount?.balance || 0).toLocaleString()}</span>
-                                    <span className="text-xs text-slate-400 font-normal">BDT</span>
+                                    <span className="text-xs text-slate-500 dark:text-slate-400 font-normal">BDT</span>
                                 </div>
                             </div>
 
                             {/* Card Details Footer */}
-                            <div className="flex justify-between items-end pt-3 border-t border-slate-700/60 text-xs">
+                            <div className="flex justify-between items-end pt-3 border-t border-slate-200 dark:border-slate-700/60 text-xs">
                                 <div>
-                                    <span className="text-[10px] uppercase text-slate-400 block">Account Number</span>
+                                    <span className="text-[10px] uppercase text-slate-500 dark:text-slate-400 block">Account Number</span>
                                     <button
                                         onClick={handleCopyAccount}
-                                        className="font-mono text-slate-200 font-bold hover:text-emerald-400 transition flex items-center gap-1.5 mt-0.5"
+                                        className="font-mono text-slate-800 dark:text-slate-200 font-bold hover:text-emerald-600 dark:hover:text-emerald-400 transition flex items-center gap-1.5 mt-0.5"
                                         title="Click to copy account number"
                                     >
                                         <span>{activeAccount?.account_number || 'Loading...'}</span>
                                         {copiedAccount ? (
-                                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                            <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                                         ) : (
-                                            <Copy className="w-3.5 h-3.5 text-slate-400" />
+                                            <Copy className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                                         )}
                                     </button>
                                 </div>
 
                                 <div className="text-right">
-                                    <span className="text-[10px] uppercase text-slate-400 block">Holder</span>
-                                    <span className="font-medium text-slate-200">
+                                    <span className="text-[10px] uppercase text-slate-500 dark:text-slate-400 block">Holder</span>
+                                    <span className="font-medium text-slate-800 dark:text-slate-200">
                                         {profile?.full_name || profile?.username}
                                     </span>
                                 </div>
